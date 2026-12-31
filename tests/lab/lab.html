@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>验证码实验室 · Tianai</title>
+<link rel="stylesheet" href="/tac/css/tac.css">
+<style>
+body{margin:0;background:#f3f6fa;color:#1a2941;font:14px/1.55 system-ui,"PingFang SC",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:36px 22px}
+header,.row,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:1px}h2{font-size:16px}
+small,.sub{color:#697a90;font-size:13px}small{font-family:monospace}
+.badge{background:#ddf4ee;color:#08705c;border-radius:20px;padding:5px 12px;font-size:12px}
+nav{margin:26px 0 16px;gap:8px;flex-wrap:wrap}
+nav button,.again{border:1px solid #dce4ed;background:white;font:inherit;font-weight:550;color:#425470;cursor:pointer;border-radius:10px;padding:12px;flex:1;white-space:nowrap}
+nav button:hover,.again:hover{border-color:#228474}
+nav button.on{background:#143d49;color:white;border-color:#143d49}
+nav span{font:12px monospace;opacity:.65;margin-right:10px}
+.grid{display:grid;grid-template-columns:398px 1fr;gap:16px}
+.panel{background:white;border:1px solid #dfe6ee;border-radius:16px;padding:24px;min-width:0;box-shadow:0 4px 12px #26395004}
+.again{padding:5px 12px;flex:none;font-size:13px}
+#mount{min-height:350px;display:grid;place-items:center}
+#note{font-size:13px;text-align:center;color:#687992}
+#decision{font-weight:600;color:#61728a}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0}
+.stats div{border-left:1px solid #e1e7ef;padding-left:18px}
+.stats div:first-child{border:0;padding:0}
+.stats b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+#plot{display:block;width:100%;height:150px;margin:10px 0;background:#f6f9fc;border-radius:10px}
+#reason{margin-top:14px;font-size:14px}
+#history{margin-top:16px}
+.entry{display:grid;grid-template-columns:1fr 1.3fr 1fr 1fr 1fr;gap:8px;border-top:1px solid #e9edf3;padding-top:10px;margin-top:10px;font-variant-numeric:tabular-nums}
+footer{margin-top:18px;color:#65768c;font-size:12px}
+@media(max-width:810px){.grid{grid-template-columns:1fr}main{padding:18px 5px}.panel{padding:16px 8px}nav span,header small{display:none}.entry{font-size:12px}.stats b{font-size:21px}nav button{padding:9px}}
+</style>
+<main>
+<header><div><small>TIANAI / TAC 1.5.6</small><h1>验证码实验室</h1></div><span class="badge" id="level">本机 · 常规模式</span></header>
+<nav></nav>
+<div class="grid">
+<section class="panel"><div class="row"><h2 id="kind"></h2><button class="again" id="retry">↻ 换一题</button></div>
+<div id="mount"></div><div id="note"></div></section>
+<section class="panel"><div class="row"><h2>轨迹与风控</h2><span id="decision"></span></div>
+<div class="stats"><div><span class="sub" id="label">风险评分</span><b id="score"></b></div><div><span class="sub">操作耗时</span><b id="time"></b></div><div><span class="sub" id="samples">采样点</span><b id="count"></b></div></div>
+<div class="row"><strong id="chartTitle">移动轨迹</strong><span class="sub" id="speed"></span></div>
+<canvas id="plot"></canvas>
+<div id="reason"></div><div class="sub" id="detail"></div>
+</section></div>
+<section class="panel" id="history"><div class="row"><h2>本次测试记录</h2><span class="sub">最近 10 次 · 刷新后清空</span></div><div id="rows" class="sub">完成验证后，结果会显示在这里。</div></section>
+<footer>仅本机可见 · 分值越高风险越高，分数不代表作弊概率。连续失败会提高难度，达到限制后请等待 90 秒再试。</footer>
+</main>
+<script src="/tac/js/tac.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),put=(id,value)=>$(id).textContent=value;
+const types={SLIDER:'滑块拼图',ROTATE:'旋转还原',CONCAT:'滑动还原',WORD_IMAGE_CLICK:'文字点选',POW:'无感验证'};
+const words={clock:'时间不一致',short:'操作过快',speed:'平均速度过高',click_burst:'连续点击过快',sparse:'有效采样不足',detour:'绕行过多',periodic:'采样间隔规律',straight:'路径接近直线',uniform_speed:'速度过于均匀',uniform_acceleration:'加速度变化小',repeat:'重复轨迹',mismatch:'答案或基础轨迹不符'};
+let current,instance,version=0,historyRows=[];
+function plot(points=[],message='等待验证数据'){
+ const canvas=$('plot'),w=canvas.clientWidth,h=150,r=devicePixelRatio||1;
+ canvas.width=w*r;canvas.height=h*r;const c=canvas.getContext('2d');c.scale(r,r);
+ c.strokeStyle='#e4ecf3';c.beginPath();
+ for(let x=20;x<w;x+=32){c.moveTo(x,0);c.lineTo(x,h)}
+ for(let y=12;y<h;y+=24){c.moveTo(0,y);c.lineTo(w,y)}c.stroke();
+ c.font='13px system-ui';c.textAlign='center';c.fillStyle='#62758c';
+ if(!points.length){c.fillText(message,w/2,80);return}
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),dx=Math.max(...xs)-x0,dy=Math.max(...ys)-y0;
+ const scale=Math.min((w-44)/Math.max(1,dx),(h-36)/Math.max(1,dy));
+ const path=points.map(([x,y])=>[w/2+(x-x0-dx/2)*scale,h/2+(y-y0-dy/2)*scale]);
+ c.beginPath();path.forEach(([x,y])=>c.lineTo(x,y));c.strokeStyle='#128877';c.lineWidth=2;c.stroke();
+ path.forEach(([x,y],i)=>{const click=current==='WORD_IMAGE_CLICK';c.beginPath();c.arc(x,y,click?10:i===0||i===path.length-1?5:1.8,0,7);c.fillStyle=i===0?'#3169ba':'#0e8979';c.fill();if(click){c.fillStyle='white';c.fillText(i+1,x,y+4)}})
+}
+function level(v){put('level','本机 · '+({normal:'常规模式',strict:'严格模式',blocked:'暂时限制'}[v]||'常规模式'))}
+function result(res){
+ const m=res.lab;if(!m)return;
+ level(m.level);const a=m.report,pts=m.points,ok=res.code===200,pow=current==='POW',click=current==='WORD_IMAGE_CLICK';
+ const status=ok?'验证通过':!a?'题目失效':!a.matched?'基础校验失败':'风控拒绝';
+ put('decision',status);$('decision').style.color=ok?'#087b64':'#ba4c27';
+ put('label',a&&!a.matched&&!pow?'轨迹参考分':'风险评分');
+ put('score',a?.score==null?'—':a.score+' / 100');put('time',m.duration==null?'—':m.duration+' ms');put('count',pow?m.tasks??'—':pts.length);
+ plot(pts,pow?'工作量证明无需鼠标轨迹':'未获得有效轨迹');
+ let distance=0;for(let i=1;i<pts.length;i++)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+ const span=pts.length?pts.at(-1)[2]-pts[0][2]:0;
+ put('speed',span?Math.round(distance)+' px · '+(distance*1000/span).toFixed(0)+' px/s':'');
+ put('reason',!a?'请换一题重新验证':pow?'工作量证明'+(ok?'通过':'失败'):a.signals.length?'命中信号 · '+a.signals.map(k=>words[k]||k).join('、'):'未命中异常轨迹信号');
+ put('detail',!a?'题目可能已过期或风控等级已改变。':pow?'由浏览器自动计算，不参与行为评分。':!a.matched?'基础校验未通过，参考分仅用于观察，不参与本次决定。':(m.strict?'严格':'常规')+'模式 · 拒绝阈值 '+m.limit+' 分');
+ put('note','点击「换一题」继续测试');
+ historyRows.unshift([new Date().toTimeString().slice(0,8),types[current],status,a?.score==null?'—':a.score+(!a.matched?' 参考分':' 分'),$('time').textContent]);
+ $('rows').replaceChildren(...historyRows.slice(0,10).map(row=>{let div=document.createElement('div');div.className='entry';for(const v of row){let s=document.createElement('span');s.textContent=v;div.append(s)}return div}));historyRows.length=Math.min(historyRows.length,10)
+}
+function start(type){
+ const v=++version;current=type;instance?.destroyWindow();$('mount').replaceChildren();
+ let box=document.createElement('div');box.id='box'+v;$('mount').append(box);
+ const pow=type==='POW',click=type==='WORD_IMAGE_CLICK';
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.type===type));
+ put('kind',types[type]);put('note',pow?'浏览器正在自动计算':'题目有效期 90 秒');put('decision','等待验证');$('decision').style.color='';
+ for(const id of ['score','time','count'])put(id,'—');put('speed','');put('label','风险评分');put('samples',pow?'计算任务':click?'点击次数':'采样点');put('chartTitle',pow?'工作量证明':click?'点击顺序':'移动轨迹');plot([],pow?'无需手动操作':'等待验证数据');
+ put('reason',pow?'验证完成后显示计算耗时':'验证完成后显示命中信号');put('detail',pow?'POW 不参与轨迹评分。':click?'按提示依次点选字符，点击确定。':'蓝点为起点，绿点为终点。');
+ instance=new TAC({bindEl:'#'+box.id,requestCaptchaDataUrl:'/gen?type='+type,validCaptchaUrl:'/check',validSuccess:()=>{},validFail:()=>{},btnRefreshFun:()=>start(type),btnCloseFun:()=>start(type)});
+ instance.config.addRequestChain({postRequest(name,req,res){if(v===version){if(name==='validCaptcha')result(res);else{level(res.level);if(res.code!==200)put('note','暂时无法出题，请稍后重试')}}return true}});
+ instance.init()
+}
+Object.entries(types).forEach(([t,n],i)=>{let b=document.createElement('button');b.dataset.type=t;b.innerHTML='<span>0'+(i+1)+'</span>'+n;b.onclick=()=>start(t);document.querySelector('nav').append(b)});
+$('retry').onclick=()=>start(current);start('SLIDER');
+</script>
+</html>
