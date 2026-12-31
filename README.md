@@ -57,4 +57,20 @@ abort_unless($captcha->verify($input['captcha_token'], $request, 'SLIDER'), 422,
 
 在本仓库的包目录执行 `sh tests/lab/start.sh /绝对路径/tac-web.zip`，访问 http://127.0.0.1:18462/ 。省略参数使用 /tmp/taczh.zip。脚本使用 Mac 的 Homebrew PHP 8.5、宿主 vendor 和官方 TAC Web 1.5.6 压缩包，校验文件摘要后解压到独立临时目录。Ctrl+C 停止，重启后使用新的文件缓存。
 
-五种题型按需切换。测试页直接调用包服务，跳过宿主路由限流，每次成功立即核销测试凭证。正式接口不返回诊断信息。答错时单独估算轨迹参考分，POW 无轨迹分。刷新清空界面记录，不重置风控计数。禁止部署测试路由至公网。
+实验室提供 17 种题型和一个随机入口。测试页直接调用包服务，跳过宿主路由限流，每次成功立即核销测试凭证。正式接口不返回诊断信息。答错时单独估算轨迹参考分，POW 无轨迹分。刷新清空界面记录，不重置风控计数。禁止部署测试路由至公网。
+
+### 自研题型
+
+官方 TAC 1.5.6 负责原有五种，resources/enhanced.js 用 Canvas 和 Pointer Events 实现另外十二种。新增题型是根据名称设计的交互，不依赖商业版 SDK。随机入口从全部 17 种中抽取，点「换一题」重新抽取。随机仅用于体验，不作为服务端风控决策。
+
+| 题型 | 操作 |
+| --- | --- |
+| RISE / DRAW | 从白点沿上涨曲线或波形连续描到金点 |
+| CURVE / CURVE2 / CURVE3 | 拖动滑杆，沿拱线、波浪线或复合曲线将球移入金环 |
+| SLIDER_V2 | 直接拖动拼块，对准二维缺口 |
+| ANGLE | 用滑杆转动白针，对齐金色指针 |
+| SCRATCH | 来回刮开中央区域，输入四位数字后确认 |
+| ICON / ORDER / MEANING | 按图标顺序、四字成语语序或文字描述点选后确认 |
+| PUZZLE | 按小图还原六块拼图，每点两块交换一次，完成后确认 |
+
+实验室路由局部启用 Enhanced::TYPES，并使用本机 Arial Unicode 字体。Laravel 默认允许列表保持原五项。移植时需提供 GD FreeType 及覆盖字形的 enhanced_font 路径。新增题型回归测试使用 `php tests/enhanced.php ../../../vendor/autoload.php`，第二个参数可传字体绝对路径。中文题库为体验样本，未做生产防护有效性评估。

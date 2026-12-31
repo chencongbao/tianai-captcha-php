@@ -1,6 +1,7 @@
 <?php
 
 use Chencongbao\Tianai\Captcha;
+use Chencongbao\Tianai\Enhanced;
 use Chencongbao\Tianai\Risk\RiskEngine;
 use Chencongbao\Tianai\Risk\TrackAnalyzer;
 use Illuminate\Cache\FileStore;
@@ -22,6 +23,11 @@ if ($path === '/') {
     readfile(__DIR__.'/lab.html');
     exit;
 }
+if ($path === '/enhanced.js') {
+    header('Content-Type: application/javascript');
+    readfile(dirname(__DIR__, 2).'/resources/enhanced.js');
+    exit;
+}
 $assets = ['/tac/js/tac.min.js' => 'application/javascript', '/tac/css/tac.css' => 'text/css', '/tac/images/dun.jpeg' => 'image/jpeg'];
 if (isset($assets[$path])) {
     header('Content-Type: '.$assets[$path]);
@@ -37,6 +43,8 @@ $root = dirname(__DIR__, 2);
 $loader = require $root.'/../../../vendor/autoload.php';
 $loader->addPsr4('Chencongbao\\Tianai\\', $root.'/src');
 $config = require $root.'/config/tianai.php';
+$config['types'] = array_merge($config['types'], Enhanced::TYPES);
+$config['enhanced_font'] = '/System/Library/Fonts/Supplemental/Arial Unicode.ttf';
 $cache = new Repository(new FileStore(new Filesystem, getenv('TAC_LAB_DIR').'/cache'));
 $request = Request::capture();
 $risk = new RiskEngine($cache, $config['risk']);
@@ -76,7 +84,7 @@ if ($challenge && $report) {
                 if (! is_int($p['x'] ?? null) || ! is_int($p['y'] ?? null) || ! is_int($p['t'] ?? null)) {
                     break;
                 }
-                if ($type === 'WORD_IMAGE_CLICK' && ($p['type'] ?? null) !== 'click') {
+                if (in_array($type, Enhanced::CLICKS, true) && ($p['type'] ?? null) !== 'click') {
                     continue;
                 }
                 $meta['points'][] = [$p['x'], $p['y'], $p['t']];

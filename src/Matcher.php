@@ -34,7 +34,7 @@ final class Matcher
             }
             $last = $point['t'];
             $event = $point['type'] ?? null;
-            if ($type === 'WORD_IMAGE_CLICK') {
+            if (in_array($type, Enhanced::CLICKS, true)) {
                 if ($event === 'click') {
                     $clicks[] = [$point['x'], $point['y']];
                 } elseif ($event !== 'move') {
@@ -44,7 +44,10 @@ final class Matcher
                 return false;
             }
         }
-        if ($type === 'WORD_IMAGE_CLICK') {
+        if (in_array($type, Enhanced::CLICKS, true)) {
+            if ($type === 'PUZZLE') {
+                return Enhanced::matches($type, $answer, array_values(array_filter($tracks, fn ($p) => $p['type'] === 'click')), $data, $strict);
+            }
             if (count($clicks) !== count($answer)) {
                 return false;
             }
@@ -55,6 +58,9 @@ final class Matcher
             }
 
             return true;
+        }
+        if (in_array($type, Enhanced::TYPES, true)) {
+            return Enhanced::matches($type, $answer, $tracks, $data, $strict);
         }
         $dx = $tracks[$end]['x'] - $tracks[0]['x'];
 

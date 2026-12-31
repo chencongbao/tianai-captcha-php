@@ -23,7 +23,7 @@ final class Renderer
             'ROTATE' => $this->rotate($bg),
             'CONCAT' => $this->concat($bg),
             'WORD_IMAGE_CLICK' => $this->words($bg),
-            default => throw new RuntimeException('Unsupported TAC type')
+            default => in_array($type, Enhanced::TYPES, true) ? Enhanced::create($type, $bg, $this->config['enhanced_font'] ?? null) : throw new RuntimeException('Unsupported TAC type')
         };
 
         return [[

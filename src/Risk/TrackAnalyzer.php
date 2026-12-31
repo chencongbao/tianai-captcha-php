@@ -2,6 +2,8 @@
 
 namespace Chencongbao\Tianai\Risk;
 
+use Chencongbao\Tianai\Enhanced;
+
 final class TrackAnalyzer
 {
     /** Input has already passed Matcher. Only relative motion enters the fingerprint. */
@@ -9,7 +11,7 @@ final class TrackAnalyzer
     {
         $duration = $data['stopTime'] - $data['startTime'];
         $points = $data['trackList'];
-        $click = $type === 'WORD_IMAGE_CLICK';
+        $click = in_array($type, Enhanced::CLICKS, true);
         if ($click) {
             // Click positions are element-relative, move positions are page-relative.
             $points = array_values(array_filter($points, fn ($p) => $p['type'] === 'click'));
@@ -19,7 +21,7 @@ final class TrackAnalyzer
         $first = $points[0];
         $last = $points[count($points) - 1];
         $span = $last['t'] - $first['t'];
-        if ($duration > $elapsed + 250 || $first['t'] > 100 || (! $click && abs($duration - $last['t']) > 100)) {
+        if ($duration > $elapsed + 250 || $first['t'] > 100 || (! $click && $type !== 'SCRATCH' && abs($duration - $last['t']) > 100)) {
             $signals['clock'] = 100;
         }
         if ($span < ($click ? 200 : 130)) {
