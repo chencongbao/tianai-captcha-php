@@ -62,6 +62,8 @@ foreach ($config['types'] as $type) {
     $proof = $captcha->check($id, $data, $request);
     expectTrue(is_string($proof) && $proof !== $id, 'valid '.$type);
     expectTrue(! $captcha->check($id, $data, $request), 'replay');
+    $foreign = new Captcha($cache, ['cache_namespace' => 'foreign:'] + $config);
+    expectTrue(! $foreign->verify($proof, $request, $type), 'foreign proof rejected without consuming original');
     expectTrue(! $captcha->verify($proof, $other), 'proof binding');
     expectTrue($captcha->verify($proof, $request, $type), 'proof');
     expectTrue(! $captcha->verify($proof, $request), 'proof replay');

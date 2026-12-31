@@ -39,9 +39,16 @@ final class Captcha
         return ['id' => $id, 'type' => $type] + $payload;
     }
 
+    private function cacheKey(string $kind, string $id): string
+    {
+        $namespace = $this->config['cache_namespace'] ?? '';
+
+        return "tac:{$namespace}{$kind}:{$id}";
+    }
+
     private function save(string $kind, string $id, array $data, int $ttl): void
     {
-        if (! $this->cache->put("tac:$kind:$id", $data, $ttl)) {
+        if (! $this->cache->put($this->cacheKey($kind, $id), $data, $ttl)) {
             throw new RuntimeException('Captcha cache unavailable');
         }
     }
@@ -51,7 +58,7 @@ final class Captcha
         if (! preg_match('/\A[a-f0-9]{48}\z/', $id)) {
             return null;
         }
-        $key = "tac:$kind:$id";
+        $key = $this->cacheKey($kind, $id);
         if (! $this->cache->has($key)) {
             return null;
         }

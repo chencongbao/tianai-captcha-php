@@ -20,7 +20,7 @@ final class CaptchaServiceProvider extends ServiceProvider
     public function boot(Router $router): void
     {
         $this->publishes([__DIR__.'/../config/tianai.php' => config_path('tianai.php')], 'tianai-config');
-        if (! $this->app->routesAreCached()) {
+        if (config('tianai.routes_enabled') === true && ! $this->app->routesAreCached()) {
             $router->prefix(config('tianai.prefix'))->middleware(config('tianai.middleware'))->group(function () use ($router) {
                 $router->post('gen', [Controller::class, 'generate'])->name('tianai.gen');
                 $router->post('check', [Controller::class, 'check'])->name('tianai.check');

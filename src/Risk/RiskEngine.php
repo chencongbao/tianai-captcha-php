@@ -31,7 +31,7 @@ final class RiskEngine
 
     private function key(Request $request): string
     {
-        return 'tac:risk:'.hash('sha256', (string) $request->ip());
+        return 'tac:risk:'.($this->settings['namespace'] ?? '').hash('sha256', (string) $request->ip());
     }
 
     public function level(Request $request): string

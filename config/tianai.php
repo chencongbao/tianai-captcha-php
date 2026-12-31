@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'routes_enabled' => true,
     'prefix' => 'captcha',
     'middleware' => ['throttle:30,1'],
     'store' => null,
