@@ -50,7 +50,13 @@ final class Renderer
         $bg = imagecreatetruecolor(600, 360);
         $files = $this->config['backgrounds'];
         if ($files) {
-            $src = imagecreatefromstring(file_get_contents($files[array_rand($files)]));
+            $path = $files[array_rand($files)];
+            Resources::image($path);
+            $bytes = file_get_contents($path);
+            if ($bytes === false) {
+                throw new RuntimeException('Unreadable background');
+            }
+            $src = imagecreatefromstring($bytes);
             if (! $src) {
                 throw new RuntimeException('Invalid captcha background');
             }

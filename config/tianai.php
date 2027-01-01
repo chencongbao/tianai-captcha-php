@@ -2,6 +2,8 @@
 
 return [
     'routes_enabled' => true,
+    'scenes' => ['login'],
+    'enhanced_font' => null,
     'prefix' => 'captcha',
     'middleware' => ['throttle:30,1'],
     'store' => null,

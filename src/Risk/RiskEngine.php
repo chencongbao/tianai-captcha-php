@@ -66,7 +66,16 @@ final class RiskEngine
             $signals = $result['signals'];
             $fingerprint = $key.':track:'.$challenge['type'].':'.$result['fingerprint'];
             // Serialize the first use even on cache drivers without atomic add().
-            $fresh = $this->cache->lock($fingerprint.':lock', 5)->get(fn () => $this->cache->add($fingerprint, 1, $this->settings['replay_ttl']));
+            $fresh = $this->cache->lock($fingerprint.':lock', 5)->block(1, function () use ($fingerprint) {
+                if ($this->cache->has($fingerprint)) {
+                    return false;
+                }
+                if (! $this->cache->put($fingerprint, 1, $this->settings['replay_ttl'])) {
+                    throw new RuntimeException('Cannot save captcha fingerprint');
+                }
+
+                return true;
+            });
             if (! $fresh) {
                 $repeated = true;
                 $signals[] = 'repeat';

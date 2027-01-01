@@ -52,7 +52,10 @@ final class Matcher
                 return false;
             }
             foreach ($answer as $i => [$x,$y]) {
-                if (hypot($x - $clicks[$i][0], $y - $clicks[$i][1]) > ($strict ? 13 : 17)) {
+                // Match the shape drawn at half resolution, including both characters of a label.
+                [$rx,$ry] = $type === 'WORD_IMAGE_CLICK' ? [19, 19] : [36.5, 29];
+                $scale = $strict ? 0.9 : 1;
+                if (hypot(($x - $clicks[$i][0]) / $rx, ($y - $clicks[$i][1]) / $ry) > $scale) {
                     return false;
                 }
             }

@@ -2,6 +2,7 @@
 
 use Chencongbao\Tianai\Captcha;
 use Chencongbao\Tianai\Enhanced;
+use Chencongbao\Tianai\RequestGuard;
 use Chencongbao\Tianai\Risk\RiskEngine;
 use Chencongbao\Tianai\Risk\TrackAnalyzer;
 use Illuminate\Cache\FileStore;
@@ -41,12 +42,16 @@ if (! in_array($path, ['/gen', '/check'], true) || $_SERVER['REQUEST_METHOD'] !=
 header('Content-Type: application/json');
 $root = dirname(__DIR__, 2);
 $loader = require $root.'/../../../vendor/autoload.php';
-$loader->addPsr4('Chencongbao\\Tianai\\', $root.'/src');
+require __DIR__.'/../local-source.php';
 $config = require $root.'/config/tianai.php';
 $config['types'] = array_merge($config['types'], Enhanced::TYPES);
 $config['enhanced_font'] = '/System/Library/Fonts/Supplemental/Arial Unicode.ttf';
 $cache = new Repository(new FileStore(new Filesystem, getenv('TAC_LAB_DIR').'/cache'));
 $request = Request::capture();
+if ($error = RequestGuard::reject($request)) {
+    $error->send();
+    exit;
+}
 $risk = new RiskEngine($cache, $config['risk']);
 $captcha = new Captcha($cache, $config);
 if ($path === '/gen') {
@@ -100,6 +105,8 @@ if ($challenge && $report) {
     }
 }
 if ($token) {
-    $captcha->verify($token, $request);
+    if (! $captcha->verify($token, $request, $challenge['type'], 'login')) {
+        $token = null;
+    }
 }
 echo json_encode(['code' => $token ? 200 : 4001, 'data' => $token ? ['id' => 'local-test'] : null, 'lab' => $meta]);

@@ -1,8 +1,31 @@
 // Independent Canvas client. Coordinates sent to PHP are in logical CSS pixels.
 window.enhancedCaptcha = async function (box, type, receive, level, endpoints={gen:'/gen',check:'/check'}) {
  const text=(key,fallback)=>endpoints.translate?.(key)??fallback
- const post=async(url,data)=>(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json()
- const response=endpoints.question??await post(endpoints.gen+'?type='+type,{})
+ const post=async(url,data)=>{
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),15000)
+  try{
+   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal})
+   if(!response.ok)throw Error('Captcha request failed')
+   return await response.json()
+  }finally{clearTimeout(timer)}
+ }
+ function recover(){
+  if(!box.isConnected)return
+  // A failed check may have consumed the question. Never resend the previous answer.
+  const retry=document.createElement('button')
+  retry.type='button'
+  retry.textContent='↻ '+text('requestFailed','请求失败，点击重新取题')
+  retry.onclick=()=>{
+   if(endpoints.question)return endpoints.retry()
+   retry.disabled=true
+   window.enhancedCaptcha(box,type,receive,level,endpoints).catch(recover)
+  }
+  box.replaceChildren(retry)
+ }
+ try {
+
+ const response=endpoints.question??await post(endpoints.gen+(endpoints.gen.includes('?')?'&':'?')+'type='+encodeURIComponent(type),{})
  if(!box.isConnected)return
  level(response.level)
  if(response.code!==200){box.textContent=text('unavailable','暂时无法出题，请稍后重试');return}
@@ -80,10 +103,14 @@ window.enhancedCaptcha = async function (box, type, receive, level, endpoints={g
    const res=endpoints.submit?await endpoints.submit(payload):await post(endpoints.check,payload)
    feedback.textContent=res.code===200?text('passed','验证通过'):text('failed','未通过，请换一题')
    receive(res)
-  }catch{feedback.textContent=text('requestFailed','请求失败，请换一题')}
+  }catch{if(endpoints.question&&!endpoints.retry){feedback.textContent=text('requestFailed','请求失败，请换一题');receive({code:4001,data:null})}else recover()}
  }
  function add(p){
   if(scratch){cover.beginPath();cover.arc(p.x,p.y,21,0,Math.PI*2);cover.fill()}
+  // Bound both the draw cost and JSON size. Preserve endpoints and all click pairs.
+  if(!click&&tracks.length>=2048){
+   tracks=tracks.filter((_,i)=>i%2===0||i===tracks.length-1)
+  }
   tracks.push(p);draw()
  }
  cv.onpointerdown=e=>{
@@ -91,6 +118,7 @@ window.enhancedCaptcha = async function (box, type, receive, level, endpoints={g
   feedback.textContent=''
   const p=point(e,click?'click':tracks.length?'move':'down')
   if(click){
+   if(tracks.length>=2048){feedback.textContent=text('reset','请重置');return}
    if(puzzle){
     const cell=Math.floor(p.y/90)*3+Math.floor(p.x/100)
     if(pending===null)pending=cell
@@ -109,4 +137,5 @@ window.enhancedCaptcha = async function (box, type, receive, level, endpoints={g
  if(click)button(text('reset','重置'),()=>{if(!locked){tracks=[];pending=null;order=[0,1,2,3,4,5];draw()}})
  if(click||scratch)button(text('verify','确认验证'),submit)
  draw()
+ }catch(error){if(endpoints.question)throw error;recover()}
 }

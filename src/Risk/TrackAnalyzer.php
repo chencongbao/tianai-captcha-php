@@ -17,6 +17,8 @@ final class TrackAnalyzer
             $points = array_values(array_filter($points, fn ($p) => $p['type'] === 'click'));
         }
 
+        $drawing = in_array($type, ['RISE', 'DRAW'], true);
+        $scratch = $type === 'SCRATCH';
         $signals = [];
         $first = $points[0];
         $last = $points[count($points) - 1];
@@ -51,11 +53,13 @@ final class TrackAnalyzer
             }
             $previous = $point;
         }
-        if ($path / max(1, $span) > 3) {
+        if (! $scratch && ! $click && $path / max(1, $span) > 3) {
             $signals['speed'] = 55;
         }
         if ($click) {
-            if (min($intervals ?: [0]) < 65 || count($intervals) < 2) {
+            $times = array_column($points, 't');
+            $gaps = array_map(fn ($i) => $times[$i] - $times[$i - 1], range(1, count($times) - 1));
+            if (min($gaps) < 65) {
                 $signals['click_burst'] = 55;
             }
         } else {
@@ -63,10 +67,10 @@ final class TrackAnalyzer
             if (count($speeds) < 2) {
                 $signals['sparse'] = 75;
             }
-            if ($path > max(500, 6 * $direct)) {
+            if (! $drawing && ! $scratch && $path > max(500, 6 * $direct)) {
                 $signals['detour'] = 45;
             }
-            if (count($speeds) >= 6) {
+            if (! $drawing && ! $scratch && count($speeds) >= 6) {
                 if (max($intervals) - min($intervals) <= 1) {
                     $signals['periodic'] = 15;
                 }

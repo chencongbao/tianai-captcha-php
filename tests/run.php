@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 $loader = require $argv[1] ?? __DIR__.'/../vendor/autoload.php';
-$loader->addPsr4('Chencongbao\\Tianai\\', __DIR__.'/../src');
+require __DIR__.'/local-source.php';
 function expectTrue(bool $value, string $label): void
 {
     if (! $value) {
@@ -56,16 +56,16 @@ foreach ($config['types'] as $type) {
         $bad['trackList'][array_key_last($bad['trackList'])]['x'] += 50;
     }
     expectTrue(! Matcher::matches($type, $answer, $bad, $id), 'wrong answer');
-    expectTrue(! $captcha->verify($id, $request), 'challenge cannot authorize');
+    expectTrue(! $captcha->verify($id, $request, $type, 'login'), 'challenge cannot authorize');
     expectTrue(! $captcha->check($id, $data, $other), 'binding');
     Carbon::setTestNow(Carbon::now()->addSecond());
     $proof = $captcha->check($id, $data, $request);
     expectTrue(is_string($proof) && $proof !== $id, 'valid '.$type);
     expectTrue(! $captcha->check($id, $data, $request), 'replay');
     $foreign = new Captcha($cache, ['cache_namespace' => 'foreign:'] + $config);
-    expectTrue(! $foreign->verify($proof, $request, $type), 'foreign proof rejected without consuming original');
-    expectTrue(! $captcha->verify($proof, $other), 'proof binding');
-    expectTrue($captcha->verify($proof, $request, $type), 'proof');
+    expectTrue(! $foreign->verify($proof, $request, $type, 'login'), 'foreign proof rejected without consuming original');
+    expectTrue(! $captcha->verify($proof, $other, $type, 'login'), 'proof binding');
+    expectTrue($captcha->verify($proof, $request, $type, 'login'), 'proof');
     expectTrue(! $captcha->verify($proof, $request), 'proof replay');
     echo "$type OK\n";
 }
@@ -87,3 +87,4 @@ function drag(int $distance): array
 }
 
 require __DIR__.'/risk.php';
+require __DIR__.'/hardening.php';

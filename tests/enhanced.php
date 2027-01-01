@@ -5,7 +5,7 @@ use Chencongbao\Tianai\Matcher;
 use Chencongbao\Tianai\Renderer;
 
 $loader = require $argv[1] ?? __DIR__.'/../vendor/autoload.php';
-$loader->addPsr4('Chencongbao\\Tianai\\', __DIR__.'/../src');
+require __DIR__.'/local-source.php';
 $config = require __DIR__.'/../config/tianai.php';
 $config['enhanced_font'] = $argv[2] ?? '/System/Library/Fonts/Supplemental/Arial Unicode.ttf';
 foreach (Enhanced::TYPES as $type) {

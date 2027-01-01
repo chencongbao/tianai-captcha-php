@@ -9,13 +9,20 @@ final class Controller
 {
     public function generate(Request $request, Captcha $captcha): JsonResponse
     {
+        if ($error = RequestGuard::reject($request)) {
+            return $error;
+        }
+        $scene = $request->query->all()['scene'] ?? 'login';
         $type = $request->query->all()['type'] ?? 'SLIDER';
 
-        return $this->respond(is_string($type) ? $captcha->generate($type, $request) : null);
+        return $this->respond(is_string($scene) && is_string($type) ? $captcha->generate($type, $request, $scene) : null);
     }
 
     public function check(Request $request, Captcha $captcha): JsonResponse
     {
+        if ($error = RequestGuard::reject($request)) {
+            return $error;
+        }
         $body = $request->json()->all();
         $id = $body['id'] ?? null;
         $token = is_string($id) && is_array($body['data'] ?? null) ? $captcha->check($id, $body['data'], $request) : null;
